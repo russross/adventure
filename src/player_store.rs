@@ -1,13 +1,12 @@
-//! Durable wins for the normal SDL application.
+//! Shared SQLite schema and transactions for saved wins.
 
-use std::env;
-use std::fs;
-use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
+#[cfg(not(target_arch = "wasm32"))]
+use std::{env, fs, path::PathBuf};
 
-use adventure::adventure::{CompletedGame, Ending, Game};
-use adventure::input::Difficulty;
-use adventure::recording::{GameplayInputs, InputChange};
+use crate::adventure::{CompletedGame, Ending, Game};
+use crate::input::Difficulty;
+use crate::recording::{GameplayInputs, InputChange};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 const SCHEMA: &str = include_str!("recordings.sql");
@@ -21,6 +20,7 @@ pub struct SavedGame {
 }
 
 impl PlayerStore {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn open() -> Result<Self, String> {
         let directory = env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
@@ -34,6 +34,49 @@ impl PlayerStore {
         let connection =
             Connection::open(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         Self::initialize(connection).map_err(|error| format!("{}: {error}", path.display()))
+    }
+
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    pub(crate) fn from_image(image: Option<&[u8]>) -> Result<Self, String> {
+        use rusqlite::MAIN_DB;
+        use std::io::Read;
+
+        let mut connection = Connection::open_in_memory().map_err(database_error)?;
+        if let Some(image) = image {
+            if image.len() < 100 || &image[..16] != b"SQLite format 3\0" || image[18..20] != [1, 1]
+            {
+                return Err("invalid player database image".into());
+            }
+            let padding = [0; 20];
+            connection
+                .deserialize_read_exact(
+                    MAIN_DB,
+                    image.chain(padding.as_slice()),
+                    image.len() + padding.len(),
+                    false,
+                )
+                .map_err(database_error)?;
+            let result: String = connection
+                .query_row("PRAGMA quick_check", [], |row| row.get(0))
+                .map_err(database_error)?;
+            if result != "ok"
+                || connection
+                    .pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
+                    .map_err(database_error)?
+                    != 1
+            {
+                return Err("invalid or unsupported player database".into());
+            }
+        }
+        Self::initialize(connection)
+    }
+
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    pub(crate) fn image(&self) -> Result<Vec<u8>, String> {
+        self.0
+            .serialize(rusqlite::MAIN_DB)
+            .map(|image| image.to_vec())
+            .map_err(database_error)
     }
 
     fn initialize(mut connection: Connection) -> Result<Self, String> {

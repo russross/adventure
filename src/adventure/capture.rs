@@ -80,7 +80,17 @@ impl Adventure {
         let snapshot = serde_json::to_string(&start)
             .map_err(|error| format!("cannot capture game start: {error}"))?;
         self.capture.active = Some(Attempt {
-            started_at: SystemTime::now(),
+            started_at: {
+                #[cfg(all(feature = "web", target_arch = "wasm32"))]
+                {
+                    std::time::UNIX_EPOCH
+                        + std::time::Duration::from_millis(crate::web::now() as u64)
+                }
+                #[cfg(not(all(feature = "web", target_arch = "wasm32")))]
+                {
+                    SystemTime::now()
+                }
+            },
             snapshot,
             game: self.world.game,
             left_difficulty: self.controls.left_difficulty,

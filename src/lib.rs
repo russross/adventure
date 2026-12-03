@@ -15,3 +15,14 @@ mod streaming_audio;
 #[cfg(feature = "validation")]
 pub mod validation;
 pub mod video;
+
+#[cfg(any(feature = "sdl", all(feature = "web", target_arch = "wasm32")))]
+mod crt_source;
+#[cfg(any(feature = "sdl", all(feature = "web", target_arch = "wasm32")))]
+mod palette;
+#[cfg(feature = "player")]
+pub mod player;
+#[cfg(feature = "player")]
+pub mod player_store;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+mod web;

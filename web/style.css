@@ -1,0 +1,10 @@
+:root { color-scheme: dark; font: 1rem system-ui, sans-serif; background: #141414; color: #eee; }
+body { margin: 0; }
+main { width: min(92vw, 54rem); margin: 1.5rem auto; }
+h1 { margin: 0 0 .75rem; font-size: 1.6rem; }
+.screen { background: #000; }
+canvas { display: block; width: 100%; aspect-ratio: 320 / 194; image-rendering: pixelated; }
+canvas:focus-visible { outline: 2px solid #d8bc55; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .85rem 0; }
+button, select { font: inherit; padding: .3rem .55rem; }
+#status { min-height: 1.5em; }

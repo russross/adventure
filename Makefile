@@ -84,3 +84,21 @@ clean: mostlyclean
 	$(CARGO) clean
 	$(ROM_MAKE) -C rom clean
 	$(MAKE) -C tests/stella_audio clean
+
+WASM_BINDGEN ?= wasm-bindgen
+WASM_TARGET := wasm32-unknown-unknown
+WEB_DIR := target/web
+WEB_PORT ?= 8765
+
+.PHONY: wasm web serve-web
+
+wasm: Cargo.lock
+	$(CARGO) build --locked --release --target $(WASM_TARGET) --no-default-features --features web --lib
+
+web: wasm
+	mkdir -p $(WEB_DIR)
+	rsync -a --delete --exclude=/wasm/ --exclude=/serve.py web/ $(WEB_DIR)/
+	$(WASM_BINDGEN) --target web --out-dir $(WEB_DIR)/wasm target/$(WASM_TARGET)/release/adventure.wasm
+
+serve-web: web
+	web/serve.py $(WEB_DIR) $(WEB_PORT)

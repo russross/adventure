@@ -1,9 +1,7 @@
 //! Retained Atari signals presented directly by the native GPU or CPU backend.
-use crate::video::{Frame, FrameStamp, HEIGHT, WIDTH};
-use crt::source::atari2600::{AtariEncoder, AtariLine, AtariProfile, TiaColor};
-use crt::{
-    CompositeConfig, ConnectionProfile, RasterLayout, Renderer, SignalLineBuffer, ViewConfig,
-};
+use crate::crt_source::{self, CrtSource};
+use crate::video::{Frame, HEIGHT, WIDTH};
+use crt::{RasterLayout, Renderer, ViewConfig};
 use crt_native::Display;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::surface::Surface;
@@ -11,22 +9,16 @@ use std::path::Path;
 
 pub(crate) struct CrtDisplay {
     renderer: Renderer,
-    encoder: AtariEncoder,
-    signal: SignalLineBuffer,
-    stamp: Option<FrameStamp>,
+    source: CrtSource,
     size: (u32, u32),
 }
 impl CrtDisplay {
     pub(crate) fn new() -> Result<Self, String> {
-        let mut config = CompositeConfig::default();
-        config.receiver.connection = ConnectionProfile::CleanRf;
+        let config = crt_source::config();
         Ok(Self {
             renderer: Renderer::new_composite(config, RasterLayout::atari2600(HEIGHT as u32))
                 .map_err(|e| e.to_string())?,
-            encoder: AtariEncoder::new(AtariProfile::default(), config.sampling)
-                .map_err(|e| e.to_string())?,
-            signal: SignalLineBuffer::new(),
-            stamp: None,
+            source: CrtSource::new(config)?,
             size: (0, 0),
         })
     }
@@ -50,27 +42,12 @@ impl CrtDisplay {
             return Ok(false);
         }
         let mut changed = self.resize(display)?;
-        // Each presenter owns a source stamp. Missing several changes is safe:
-        // the frame widens those rows before source encoding and filter expansion.
-        for (row, span) in frame.damage_since(self.stamp).into_iter().enumerate() {
-            let Some(span) = span else { continue };
-            let pixels = &frame.pixels()[row * WIDTH..(row + 1) * WIDTH];
-            let colors = std::array::from_fn(|x| TiaColor::from_register(pixels[x]));
-            let samples = self
-                .encoder
-                .encode_line_region(&AtariLine::new(&colors), span, &mut self.signal)
-                .map_err(|e| e.to_string())?;
+        changed |= self.source.update(frame, |row, line, samples| {
             display
-                .submit_line_region(
-                    &mut self.renderer,
-                    row as u32,
-                    self.signal.as_line().map_err(|e| e.to_string())?,
-                    samples,
-                )
-                .map_err(|e| e.to_string())?;
-            changed = true;
-        }
-        self.stamp = Some(frame.stamp());
+                .submit_line_region(&mut self.renderer, row, line, samples)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })?;
         Ok(changed)
     }
     pub(crate) fn draw(&mut self, display: &mut Display, force: bool) -> Result<(), String> {

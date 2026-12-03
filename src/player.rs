@@ -1,10 +1,21 @@
-//! Live and demo sessions share one SDL host and its presentation settings.
+//! Live and demo sessions share the active host and its presentation settings.
 
-use adventure::adventure::{Adventure, Ending};
-use adventure::hardware::{FrameHost, SdlHardware};
-use adventure::replay::ReplayHost;
+use crate::adventure::{Adventure, Ending};
+use crate::replay::ReplayHost;
+use crate::runtime::FrameHost;
 
 use crate::player_store::PlayerStore;
+
+pub trait PlayerHost: FrameHost {
+    fn set_demo_active(&mut self, active: bool) -> Result<(), String>;
+    fn take_demo_request(&mut self) -> bool;
+    fn take_demo_exit(&mut self) -> bool;
+    fn tv_color(&self) -> bool;
+    fn no_saved_wins(&mut self);
+    fn saved(&mut self, _store: &PlayerStore) -> Result<(), String> {
+        Ok(())
+    }
+}
 
 struct Demo {
     game: Adventure,
@@ -15,7 +26,7 @@ struct Demo {
 impl Demo {
     fn choose(
         store: &PlayerStore,
-        host: &SdlHardware,
+        host: &impl PlayerHost,
         previous: Option<i64>,
     ) -> Result<Option<Self>, String> {
         store
@@ -34,8 +45,11 @@ impl Demo {
     }
 }
 
-pub fn run(live: &mut Adventure, host: &mut SdlHardware) -> Result<(), String> {
-    let mut store = PlayerStore::open()?;
+pub fn run(
+    live: &mut Adventure,
+    host: &mut impl PlayerHost,
+    mut store: PlayerStore,
+) -> Result<(), String> {
     live.enable_autosave();
     if !live.power_on(host)? {
         return Ok(());
@@ -92,6 +106,7 @@ pub fn run(live: &mut Adventure, host: &mut SdlHardware) -> Result<(), String> {
         }
         if let Some(game) = live.take_completed_game() {
             store.save(game)?;
+            host.saved(&store)?;
         }
         let idle = live.world.idle_periods & 0x80 != 0;
         let requested = host.take_demo_request();
@@ -101,7 +116,7 @@ pub fn run(live: &mut Adventure, host: &mut SdlHardware) -> Result<(), String> {
                 previous_demo = Some(current.id);
                 host.set_demo_active(true)?;
             } else if requested {
-                println!("No saved wins for demo playback");
+                host.no_saved_wins();
             }
         }
         was_idle = idle;
@@ -110,6 +125,7 @@ pub fn run(live: &mut Adventure, host: &mut SdlHardware) -> Result<(), String> {
     live.end_capture(Ending::Quit);
     if let Some(game) = live.take_completed_game() {
         store.save(game)?;
+        host.saved(&store)?;
     }
     Ok(())
 }

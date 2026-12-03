@@ -15,9 +15,6 @@ use adventure::sound::Sound;
 use adventure::video::Frame;
 use adventure_trace::{Record, Session};
 
-mod player;
-mod player_store;
-
 #[derive(Default)]
 enum Mode {
     #[default]
@@ -260,7 +257,11 @@ fn execute() -> Result<(), String> {
         && options.frames.is_none()
         && let Host::Display(display) = &mut host
     {
-        player::run(&mut game, display)?;
+        adventure::player::run(
+            &mut game,
+            display.as_mut(),
+            adventure::player_store::PlayerStore::open()?,
+        )?;
     } else {
         game.run(&mut host)?;
     }

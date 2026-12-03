@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adventure</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <h1>Adventure</h1>
+  <div class="screen"><canvas width="640" height="388" tabindex="0" aria-label="Adventure game screen"></canvas></div>
+  <div class="controls">
+    <button id="start">Start</button>
+    <button id="exit" disabled>Save and exit</button>
+    <button id="select" disabled>Select game</button>
+    <button id="reset" disabled>Reset</button>
+    <button id="demo" disabled>Play demo</button>
+    <label>Picture <select id="picture"><option value="crt">CRT</option><option value="simple">Simple</option></select></label>
+    <label><input id="mute" type="checkbox"> Mute</label>
+  </div>
+  <details>
+    <summary>Console controls</summary>
+    <div class="controls">
+      <label><input id="color" type="checkbox" checked> Color TV</label>
+      <label><input id="left" type="checkbox"> Left difficulty A</label>
+      <label><input id="right" type="checkbox"> Right difficulty A</label>
+    </div>
+    <p>Arrow keys move. Space fires or leaves a demo. Enter resets. D starts a demo.</p>
+    <p>Right joystick: Y, G, H, J and F to fire.</p>
+  </details>
+  <p id="status" role="status"></p>
+</main>
+<script type="module" src="game.js"></script>
+</html>

@@ -78,3 +78,11 @@ Development
 The game library can run without SDL or the cartridge emulator by disabling the default `sdl` and `validation` Cargo features. Hosts implement `runtime::FrameHost`; optional recording and validation belong to `Adventure::session`. Check this portable configuration with `make lint CARGO_FEATURES=--no-default-features` and `make test TEST_PACKAGES='-p adventure' CARGO_FEATURES=--no-default-features`.
 
 [NOTES.md](NOTES.md) contains the consolidated gameplay, rendering, audio, recording, validation, Python, and ROM workflows. [tests/README.md](tests/README.md) describes retained fixtures and performance tools.
+
+
+Browser
+-------
+
+Run `make serve-web` and open `http://127.0.0.1:8765`. The build uses the Rust `wasm32-unknown-unknown` target, wasm-bindgen CLI 0.2.129, rsync, and Python 3. Use `WEB_PORT` to change the local port. Static deployment of `target/web` requires cross-origin isolation headers as documented in NOTES.md.
+
+Start enables play and audio. The Picture menu switches between CRT and simple output. Winning attempts autosave to browser storage and provide demos. Use Save and exit to close the session and finish any pending save.

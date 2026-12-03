@@ -19,19 +19,26 @@ required-features = ["sdl", "validation"]
 name = "adventure_performance"
 required-features = ["sdl", "validation"]
 
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [features]
 default = ["sdl", "validation"]
-sdl = ["dep:sdl2", "dep:crt", "dep:crt-native", "dep:rusqlite"]
+sdl = ["dep:sdl2", "dep:crt", "dep:crt-native", "player"]
+player = ["dep:rusqlite"]
+web = ["player", "dep:crt", "dep:wasm-bindgen"]
 validation = ["dep:rawemulator"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rusqlite = { version = "0.40", features = ["bundled"], optional = true }
+rusqlite = { version = "0.40", features = ["bundled", "serialize"], optional = true }
 crt = { path = "../crt", optional = true }
 crt-native = { path = "../crt/native", optional = true }
 adventure-trace.workspace = true
 sdl2 = { workspace = true, features = ["unsafe_textures"], optional = true }
+
+wasm-bindgen = { version = "=0.2.129", optional = true }
 
 rawemulator = { path = "src/rawemulator", optional = true }
 
