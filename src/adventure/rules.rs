@@ -474,6 +474,9 @@ impl Adventure {
         let remaining = self.world.sound_remaining;
         if self.world.sound_effect == SoundEffect::Victory {
             self.display.appearance.foreground = remaining;
+            for palette in &mut self.display.palettes {
+                palette[1] = remaining;
+            }
         }
         self.sound.effect(self.world.sound_effect, remaining);
     }

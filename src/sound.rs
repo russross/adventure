@@ -1,9 +1,10 @@
 //! TIA channel controls and persistent tone/noise generation, independent of SDL playback.
 
+use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
 use std::num::NonZeroU32;
 // Effects describe the game's finite register envelopes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum SoundEffect {
     #[default]
     Victory,
@@ -37,14 +38,14 @@ impl SoundEffect {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channel {
     pub waveform: u8,
     pub frequency: u8,
     pub volume: u8,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize, Clone, Copy)]
 pub struct Sound {
     pub channels: [Channel; 2],
 }

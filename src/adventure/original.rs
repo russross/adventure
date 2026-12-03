@@ -37,6 +37,7 @@ impl Adventure {
             visible_widths,
         };
         self.scheduler.player_visible = player_rows[HEIGHT - 1];
+        self.drawn_palettes = self.display.palettes;
         // Equal complete pictures retain hidden contacts as well as visible pixels.
         if let Some((previous, contacts)) = &self.drawn
             && *previous == picture
@@ -80,6 +81,21 @@ impl Adventure {
                 .prepare(slot),
             };
         }
+        // Retain both palettes with the frozen geometry so a saved start picture
+        // can be composed using the viewer's TV switch.
+        let [first, second] = self.display.objects.map(|object| object.line.color);
+        self.display.palettes[usize::from(color)] =
+            [appearance.background, appearance.foreground, first, second];
+
+        let (_, other) = self.room_appearance(self.world.player.room, !color);
+        let [first, second] = self.display.visible.map(|object| {
+            object.map_or_else(
+                || self.resolve_display_color(ColorChoice::Fixed(0)),
+                |object| self.object_color(object, !color),
+            )
+        });
+        self.display.palettes[usize::from(!color)] =
+            [other.background, other.foreground, first, second];
     }
 
     // Rotate over the real inhabitants, retaining at most two in this room.
@@ -187,7 +203,16 @@ impl Adventure {
         } else {
             SpriteWidth::Normal
         };
-        let color = if self.controls.color {
+        ObjectDisplay {
+            position: self.find_object_position(object),
+            bitmap: Bitmap::new(rows),
+            color: self.object_color(object, self.controls.color),
+            width,
+        }
+    }
+
+    fn object_color(&self, object: ObjectId, color: bool) -> u8 {
+        let color = if color {
             match object {
                 ObjectId::Light => ColorChoice::Fixed(0x28),
                 ObjectId::Credits | ObjectId::Chalice => ColorChoice::Cycling,
@@ -213,12 +238,7 @@ impl Adventure {
                 _ => 0,
             })
         };
-        ObjectDisplay {
-            position: self.find_object_position(object),
-            bitmap: Bitmap::new(rows),
-            color: self.resolve_display_color(color),
-            width,
-        }
+        self.resolve_display_color(color)
     }
 
     // Gates grow to full height, then retract, changing two bitmap rows every four ticks.

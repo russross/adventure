@@ -1,6 +1,7 @@
 //! Console switches and joystick directions, independent of SDL event delivery.
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+use serde::{Deserialize, Serialize};
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Direction {
     pub right: bool,
     pub left: bool,

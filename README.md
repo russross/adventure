@@ -12,6 +12,12 @@ The executable is `target/release/adventure`, based on the frame-oriented Rust g
 Record, replay, and validate
 ---------------------------
 
+Normal interactive play saves completed wins in `$XDG_DATA_HOME/adventure/player.sqlite3` (default `~/.local/share/adventure/player.sqlite3`). Recording starts when Reset launches the selected game. A win records through its victory sequence, or through an earlier Select, Reset, or quit. Each new game can produce a separate recording.
+
+Press D for a random saved win. Demos also start at the original idle palette transition when a saved win is available. Escape or Space returns to the suspended game. Color/B&W, renderer, mute, and sizing use the current window settings during demos. Saved game versions, difficulty settings, and gameplay inputs drive the replay.
+
+The file commands below support standalone recordings and cartridge validation. They and bounded runs operate independently of the player database.
+
 | Command                         | Behavior                                                  |
 |---------------------------------|-----------------------------------------------------------|
 | `adventure`                     | Interactive play with display and sound                    |
@@ -53,7 +59,8 @@ Controls
 | Mute                  | M                                 |
 | Window size 1x–5x     | Number-row 1 / 2 / 3 / 4 / 5       |
 | CRT/simple renderer  | C                                  |
-| Quit                  | Escape; Ctrl+Q; Cmd+Q              |
+| Demo / return         | D to start; Escape or Space to return |
+| Quit                  | Escape in live play; Ctrl+Q; Cmd+Q |
 
 Displayed modes start unmuted at 960×582 with both difficulty switches at B. Mute, resizing, and quit remain live during replay and verification. Early quit ends playback without reporting complete verification. The right joystick uses Y/H/G/J and F; its directions affect inactivity.
 

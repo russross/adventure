@@ -15,6 +15,9 @@ use adventure::sound::Sound;
 use adventure::video::Frame;
 use adventure_trace::{Record, Session};
 
+mod player;
+mod player_store;
+
 #[derive(Default)]
 enum Mode {
     #[default]
@@ -63,7 +66,7 @@ fn print_controls() {
         "Move: arrows / keypad 8,2,4,6; fire/drop: Space / Left Ctrl / keypad 5\n\
          Select: F1 / Tab; reset/start: F2 / Enter; color/B&W: F3/F4\n\
          Difficulty: left F5/F6, right F7/F8; mute: M; renderer: C; size: 1/2/3/4/5\n\
-         Quit: Escape / Ctrl+Q / Cmd+Q"
+         Demo: D; return from demo: Escape / Space; quit: Escape / Ctrl+Q / Cmd+Q"
     );
 }
 
@@ -251,6 +254,13 @@ fn execute() -> Result<(), String> {
         if matches!(options.mode, Mode::Verify(_)) {
             println!("Verified {frames} frames against main and ROM");
         }
+    } else if options.record.is_none()
+        && options.trace.is_none()
+        && !options.validate
+        && options.frames.is_none()
+        && let Host::Display(display) = &mut host
+    {
+        player::run(&mut game, display)?;
     } else {
         game.run(&mut host)?;
     }

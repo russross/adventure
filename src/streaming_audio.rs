@@ -10,7 +10,8 @@ use crate::sound::{PictureSynthesizer, Sound};
 pub(crate) struct StreamingAudio {
     pub(crate) device: AudioQueue<f32>,
     synthesizer: PictureSynthesizer,
-    sample_rate: u32,
+    sample_rate: NonZeroU32,
+    live_synthesizer: Option<PictureSynthesizer>,
     muted: bool,
 }
 
@@ -34,9 +35,28 @@ impl StreamingAudio {
         Ok(Self {
             device,
             synthesizer: PictureSynthesizer::new(sample_rate),
-            sample_rate: sample_rate.get(),
+            sample_rate,
+            live_synthesizer: None,
             muted: false,
         })
+    }
+
+    // Give demo playback an independent picture clock. Switching games only
+    // clears queued device samples; the suspended live oscillator stays intact.
+    pub(crate) fn start_demo(&mut self) {
+        let fresh = PictureSynthesizer::new(self.sample_rate);
+        let previous = std::mem::replace(&mut self.synthesizer, fresh);
+        if self.live_synthesizer.is_none() {
+            self.live_synthesizer = Some(previous);
+        }
+        self.device.clear();
+    }
+
+    pub(crate) fn stop_demo(&mut self) {
+        if let Some(live) = self.live_synthesizer.take() {
+            self.synthesizer = live;
+            self.device.clear();
+        }
     }
 
     // Muting suppresses delivery, while synthesis and fractional clocks keep advancing.
@@ -53,7 +73,7 @@ impl StreamingAudio {
         let samples = self.synthesizer.render(sound);
 
         // Bound stale queued output when simulation runs ahead of the real device.
-        if self.device.size() > self.sample_rate / 60 * 3 * size_of::<f32>() as u32 {
+        if self.device.size() > self.sample_rate.get() / 60 * 3 * size_of::<f32>() as u32 {
             self.device.clear();
         }
         if !muted {
@@ -73,7 +93,7 @@ mod tests {
     fn queued_audio_preserves_phase_through_silence_effect_changes_and_mute() {
         let sdl = sdl2::init().unwrap();
         let mut audio = StreamingAudio::new(&sdl.audio().unwrap()).unwrap();
-        let mut reference = Synthesizer::new(NonZeroU32::new(audio.sample_rate).unwrap());
+        let mut reference = Synthesizer::new(audio.sample_rate);
         let mut remainder = 0;
         let mut sound = Sound::default();
         for picture in 0..240 {
@@ -85,7 +105,7 @@ mod tests {
             }
             let muted = (53..116).contains(&picture);
             audio.present(&sound, muted).unwrap();
-            remainder += audio.sample_rate;
+            remainder += audio.sample_rate.get();
             let mut expected = vec![0.0; (remainder / 60) as usize];
             remainder %= 60;
             reference.render(&sound, &mut expected);
@@ -105,13 +125,13 @@ mod tests {
         let mut audio = StreamingAudio::new(&sdl.audio().unwrap()).unwrap();
         // Freeze the consumer so queue sizes exercise the policy deterministically.
         audio.device.pause();
-        let mut reference = PictureSynthesizer::new(NonZeroU32::new(audio.sample_rate).unwrap());
+        let mut reference = PictureSynthesizer::new(audio.sample_rate);
         let mut sound = Sound::default();
         sound.voice(8, 7, 9);
         let mut queued_samples = 0;
         for _ in 0..9 {
             let expected = reference.render(&sound);
-            if queued_samples > audio.sample_rate / 60 * 3 {
+            if queued_samples > audio.sample_rate.get() / 60 * 3 {
                 queued_samples = 0;
             }
             audio.present(&sound, false).unwrap();

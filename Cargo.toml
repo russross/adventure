@@ -21,10 +21,13 @@ required-features = ["sdl", "validation"]
 
 [features]
 default = ["sdl", "validation"]
-sdl = ["dep:sdl2", "dep:crt", "dep:crt-native"]
+sdl = ["dep:sdl2", "dep:crt", "dep:crt-native", "dep:rusqlite"]
 validation = ["dep:rawemulator"]
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.40", features = ["bundled"], optional = true }
 crt = { path = "../crt", optional = true }
 crt-native = { path = "../crt/native", optional = true }
 adventure-trace.workspace = true

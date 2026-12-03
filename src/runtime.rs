@@ -43,6 +43,7 @@ enum TraceSession {
 pub struct Runtime {
     trace: Option<TraceSession>,
     pub recording: Option<RefCell<Recording>>,
+    pub(crate) gameplay: Option<RefCell<Recording>>,
 }
 
 impl Runtime {
@@ -91,8 +92,16 @@ impl Runtime {
         let live = self.recording.as_ref().map_or(live, |recording| {
             recording.borrow_mut().input(control, live)
         });
-        self.trace()
-            .map_or(live, |trace| trace.borrow_mut().input(control, live))
+        let live = self
+            .trace()
+            .map_or(live, |trace| trace.borrow_mut().input(control, live));
+        if control == Control::Color {
+            live
+        } else {
+            self.gameplay.as_ref().map_or(live, |recording| {
+                recording.borrow_mut().input(control, live)
+            })
+        }
     }
 
     pub(crate) fn stopped_at_boot(&self) -> bool {
@@ -116,6 +125,9 @@ impl Runtime {
 
     // Only accepted presentation boundaries advance either session's clock.
     pub(crate) fn next_frame(&self) {
+        if let Some(recording) = &self.gameplay {
+            recording.borrow_mut().next_frame();
+        }
         if let Some(recording) = &self.recording {
             recording.borrow_mut().next_frame();
         }

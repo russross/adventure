@@ -6,10 +6,10 @@ use std::io::{BufRead, Write};
 use adventure_trace::Control;
 
 #[derive(Clone, Copy, Debug)]
-struct Change {
-    read: u64,
-    control: Control,
-    value: u8,
+pub struct InputChange {
+    pub read: u64,
+    pub control: Control,
+    pub value: u8,
 }
 
 // Defaults need no records; controls retain their last observed value during playback.
@@ -17,17 +17,64 @@ fn default_value(control: Control) -> u8 {
     u8::from(control == Control::Color)
 }
 
+pub struct GameplayInputs {
+    pub frames: u64,
+    pub reads: u64,
+    pub changes: Vec<InputChange>,
+}
+
 pub struct Recording {
     reads: u64,
     frames: u64,
     values: BTreeMap<Control, u8>,
-    changes: Option<VecDeque<Change>>,
+    changes: Option<VecDeque<InputChange>>,
     writer: Option<Box<dyn Write>>,
+    captured: Vec<InputChange>,
     error: Option<String>,
     canceled_boot: bool,
 }
 
 impl Recording {
+    pub(crate) fn capture_gameplay() -> Self {
+        Self {
+            reads: 0,
+            frames: 0,
+            values: BTreeMap::new(),
+            changes: None,
+            writer: None,
+            captured: Vec::new(),
+            error: None,
+            canceled_boot: false,
+        }
+    }
+
+    pub(crate) fn into_gameplay(self) -> GameplayInputs {
+        GameplayInputs {
+            frames: self.frames,
+            reads: self.reads,
+            changes: self.captured,
+        }
+    }
+
+    pub(crate) fn replay_gameplay(inputs: GameplayInputs) -> Result<Self, String> {
+        let mut previous = None;
+        for change in &inputs.changes {
+            change.control.validate(change.value)?;
+            if change.control == Control::Color
+                || change.read >= inputs.reads
+                || previous.is_some_and(|read| read >= change.read)
+            {
+                return Err("invalid gameplay input sequence".into());
+            }
+            previous = Some(change.read);
+        }
+        Ok(Self {
+            frames: inputs.frames,
+            changes: Some(inputs.changes.into()),
+            ..Self::capture_gameplay()
+        })
+    }
+
     pub fn record_to(mut writer: impl Write + 'static) -> Result<Self, String> {
         writeln!(writer, "adventure-input 1").map_err(|e| e.to_string())?;
         Ok(Self {
@@ -36,6 +83,7 @@ impl Recording {
             values: BTreeMap::new(),
             changes: None,
             writer: Some(Box::new(writer)),
+            captured: Vec::new(),
             error: None,
             canceled_boot: false,
         })
@@ -64,7 +112,7 @@ impl Recording {
             let invalid = || format!("invalid input recording at line {}", index + 2);
             match tokens.as_slice() {
                 ["input", read, control, value] => {
-                    let change = Change {
+                    let change = InputChange {
                         read: read.parse().map_err(|_| invalid())?,
                         control: control.parse()?,
                         value: value.parse().map_err(|_| invalid())?,
@@ -72,7 +120,7 @@ impl Recording {
                     change.control.validate(change.value)?;
                     if changes
                         .back()
-                        .is_some_and(|last: &Change| last.read >= change.read)
+                        .is_some_and(|last: &InputChange| last.read >= change.read)
                     {
                         return Err("input read indices must increase".into());
                     }
@@ -97,6 +145,7 @@ impl Recording {
             values: BTreeMap::new(),
             changes: Some(changes),
             writer: None,
+            captured: Vec::new(),
             error: None,
             canceled_boot: reads == 0,
         })
@@ -128,7 +177,15 @@ impl Recording {
             self.values.get(&control).copied().unwrap_or(previous)
         } else {
             if live != previous {
-                self.write_line(format!("input {} {control} {live}", self.reads));
+                if self.writer.is_some() {
+                    self.write_line(format!("input {} {control} {live}", self.reads));
+                } else {
+                    self.captured.push(InputChange {
+                        read: self.reads,
+                        control,
+                        value: live,
+                    });
+                }
             }
             self.values.insert(control, live);
             live

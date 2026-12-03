@@ -96,6 +96,9 @@ pub struct SdlHardware {
     redraws: usize,
     audio: StreamingAudio,
     muted: bool,
+    demo_active: bool,
+    demo_requested: bool,
+    demo_exit: bool,
 }
 
 impl SdlHardware {
@@ -143,6 +146,9 @@ impl SdlHardware {
             redraws: 0,
             audio,
             muted: false,
+            demo_active: false,
+            demo_requested: false,
+            demo_exit: false,
         })
     }
 
@@ -177,6 +183,36 @@ impl SdlHardware {
     pub fn window_size(&self) -> (u32, u32) {
         self.display.window().size()
     }
+    pub fn set_demo_active(&mut self, active: bool) -> Result<(), String> {
+        self.display
+            .window_mut()
+            .set_title(if active {
+                "Adventure — Demo"
+            } else {
+                "Adventure"
+            })
+            .map_err(|error| error.to_string())?;
+        if active {
+            self.audio.start_demo();
+        } else {
+            self.audio.stop_demo();
+        }
+        self.demo_active = active;
+        Ok(())
+    }
+
+    pub fn take_demo_request(&mut self) -> bool {
+        std::mem::take(&mut self.demo_requested)
+    }
+
+    pub fn take_demo_exit(&mut self) -> bool {
+        std::mem::take(&mut self.demo_exit)
+    }
+
+    pub fn tv_color(&self) -> bool {
+        self.keyboard.controls.color
+    }
+
     pub fn gpu_rendering(&self) -> bool {
         self.display.is_gpu()
     }
@@ -206,12 +242,17 @@ impl FrameHost for SdlHardware {
                 } => {
                     let quit_modifier = keymod
                         .intersects(Mod::LCTRLMOD | Mod::RCTRLMOD | Mod::LGUIMOD | Mod::RGUIMOD);
+                    if self.demo_active && matches!(key, Keycode::Escape | Keycode::Space) {
+                        self.demo_exit = true;
+                        continue;
+                    }
                     if key == Keycode::Escape || key == Keycode::Q && quit_modifier {
                         return Ok(None);
                     }
                     // Host shortcuts never reach the game's console/joystick state.
                     // Playback observes mute at the next presentation boundary.
                     match key {
+                        Keycode::D if !self.demo_active => self.demo_requested = true,
                         Keycode::M => {
                             self.muted = !self.muted;
                         }

@@ -7,7 +7,10 @@ use crate::video::{
     Appearance, Contacts, Geometry, HEIGHT, Object, ObjectLine, Picture, PlayfieldRow, SpriteWidth,
     Video,
 };
+use serde::{Deserialize, Serialize};
 mod assets;
+mod capture;
+pub use capture::{CompletedGame, Ending};
 mod original;
 mod rules;
 
@@ -25,6 +28,7 @@ mod observation;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[derive(Serialize, Deserialize)]
 pub enum Room {
     #[default]
     GameSelection,
@@ -68,6 +72,7 @@ impl Room {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
+#[derive(Serialize, Deserialize)]
 pub enum ObjectId {
     Light,
     GoldGate,
@@ -128,7 +133,7 @@ pub enum RecordId {
     Bat,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Position {
     pub room: Room,
     pub x: u8,
@@ -178,7 +183,7 @@ impl ObjectId {
 }
 
 // Player cargo excludes scenery and dragons. The cleared startup identity is modeled separately.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Carryable {
     Sword,
     Bridge,
@@ -226,7 +231,7 @@ impl Carryable {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HeldObject {
     #[default]
     StartupLight,
@@ -249,19 +254,19 @@ impl HeldObject {
 }
 
 // Offsets survive dropping and initialization even when the player has no cargo.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Carrying {
     pub item: HeldObject,
     pub offset: Offset,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Offset {
     pub x: u8,
     pub y: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BatCargo {
     Item(Carryable),
     Dragon(DragonId),
@@ -276,7 +281,7 @@ impl BatCargo {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Game {
     #[default]
     One,
@@ -294,7 +299,7 @@ impl Game {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DragonState {
     #[default]
     Wandering,
@@ -304,7 +309,7 @@ pub enum DragonState {
 }
 
 /// Remaining dragon updates before a missed bite returns to wandering.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BiteCountdown(NonZeroU8);
 
 impl BiteCountdown {
@@ -340,7 +345,7 @@ impl DragonState {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DragonId {
     Rhindle,
     Yorgle,
@@ -364,14 +369,14 @@ impl DragonId {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dragon {
     pub position: Position,
     pub direction: Direction,
     pub state: DragonState,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bat {
     pub position: Position,
     pub direction: Direction,
@@ -380,7 +385,7 @@ pub struct Bat {
     pub flight_remaining: Option<NonZeroU8>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GateState {
     Open,
     Closed,
@@ -390,7 +395,7 @@ pub enum GateState {
     Opening(OpeningProgress),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClosingProgress(u8);
 
 impl ClosingProgress {
@@ -399,7 +404,7 @@ impl ClosingProgress {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpeningProgress(u8);
 
 impl OpeningProgress {
@@ -484,7 +489,7 @@ impl GateId {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Gates {
     pub gold: GateState,
     pub white: GateState,
@@ -523,6 +528,7 @@ enum Surface {
 }
 
 // World records retain positions, actor state, input history, and display observations.
+#[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct World {
     pub player: Position,
     pub safe_player: Position,
@@ -693,12 +699,15 @@ impl ObjectDisplay {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy)]
 struct PreparedDisplay {
     visible: [Option<ObjectId>; 2],
     last_candidate: ObjectId,
     appearance: Appearance,
     objects: [Object; 2],
+    #[serde(with = "crate::video::rows")]
     walls: [PlayfieldRow; HEIGHT],
+    palettes: [[u8; 4]; 2],
 }
 
 impl Default for PreparedDisplay {
@@ -716,6 +725,7 @@ impl Default for PreparedDisplay {
                 rows: [0; HEIGHT],
             }; 2],
             walls: wall_rows(&WALLS_ENCLOSED_ROOM),
+            palettes: [[0; 4]; 2],
         }
     }
 }
@@ -734,22 +744,27 @@ pub struct Adventure {
     geometry: Geometry,
     drawn: Option<(Picture, Contacts)>,
     scheduler: Scheduler,
+    drawn_palettes: [[u8; 4]; 2],
+    capture: capture::Capture,
+    resume_after_console: bool,
 }
 
 // These values advance on picture boundaries and survive ordinary world initialization.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize, Clone, Copy)]
 struct Scheduler {
     player_visible: bool,
     phase: PicturePhase,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 enum PicturePhase {
     #[default]
     Player,
     BatAndGates,
     RemainingActors,
 }
+
+const VICTORY_DURATION: u8 = 255;
 
 impl Adventure {
     // The entry keeps startup and the repeated game-turn sequence separate.
@@ -764,13 +779,15 @@ impl Adventure {
     }
 
     // Clear state once, place the fixed barriers, and initialize the selected world.
-    fn power_on(&mut self, host: &mut impl FrameHost) -> Result<bool, String> {
+    pub fn power_on(&mut self, host: &mut impl FrameHost) -> Result<bool, String> {
         self.world = World::default();
         self.scheduler.phase = PicturePhase::Player;
         self.video = Video::default();
         self.contacts = Contacts::default();
         self.geometry = Geometry::default();
         self.drawn = None;
+        self.drawn_palettes = [[0; 4]; 2];
+        self.resume_after_console = false;
         self.display = PreparedDisplay::default();
         self.scheduler.player_visible = false;
         self.sound = Sound::default();
@@ -800,7 +817,9 @@ impl Adventure {
     pub fn advance_picture(&mut self, host: &mut impl FrameHost) -> Result<bool, String> {
         match self.scheduler.phase {
             PicturePhase::Player => {
-                if !self.poll_console_switches(host)? {
+                if !std::mem::take(&mut self.resume_after_console)
+                    && !self.poll_console_switches(host)?
+                {
                     return Ok(false);
                 }
                 self.play_game_sound();
@@ -812,11 +831,13 @@ impl Adventure {
                     }
                     self.draw_room();
                     self.prepare_room_display();
+                    self.advance_victory_capture();
                     return Ok(true);
                 }
                 if self.world.chalice.room == Room::GoldTreasury {
                     self.world.won = true;
-                    self.start_effect(SoundEffect::Victory, 255);
+                    self.start_effect(SoundEffect::Victory, VICTORY_DURATION);
+                    self.latch_victory();
                 }
                 self.trace_checkpoint();
 
@@ -894,10 +915,13 @@ impl Adventure {
     // Button edges preserve RESET's partial revival and SELECT's world reset.
     fn poll_console_switches(&mut self, host: &mut impl FrameHost) -> Result<bool, String> {
         self.trace_at(Point::Console);
+        let mut starting = false;
         if self.read_reset() && !self.world.previous_reset {
             if self.world.won {
+                self.end_capture(Ending::Reset);
                 return self.initialize_world(host);
             }
+            starting = self.world.player.room == Room::GameSelection;
             self.world.player = Position::new(Room::GoldCastle, 80, 32);
             self.world.safe_player = self.world.player;
             self.world.rhindle.state = DragonState::Wandering;
@@ -907,6 +931,7 @@ impl Adventure {
             self.world.carrying.item = HeldObject::Empty;
         }
         if self.read_select() && !self.world.previous_select {
+            self.end_capture(Ending::Select);
             if self.world.player.room == Room::GameSelection {
                 self.world.game = self.world.game.next();
             }
@@ -914,6 +939,9 @@ impl Adventure {
         }
         self.remember_console_switches();
         self.trace_checkpoint();
+        if starting {
+            self.start_capture()?;
+        }
         Ok(true)
     }
 

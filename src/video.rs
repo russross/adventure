@@ -1,5 +1,6 @@
 //! Complete-picture layer composition and independent geometric contacts.
 
+use serde::{Deserialize, Serialize};
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -193,7 +194,7 @@ impl Geometry {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayfieldRow {
     cells: [bool; 20],
 }
@@ -228,14 +229,14 @@ impl PlayfieldRow {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SpriteWidth {
     #[default]
     Normal,
     Wide,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObjectLine {
     pub x: u8,
     pub color: u8,
@@ -243,7 +244,7 @@ pub struct ObjectLine {
     pub bits: u8,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Appearance {
     pub background: u8,
     pub foreground: u8,
@@ -254,20 +255,24 @@ pub struct Appearance {
 }
 
 // Each drawable owns its complete vertical coverage before composition begins.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Object {
     pub line: ObjectLine,
+    #[serde(with = "rows")]
     pub rows: [u8; HEIGHT],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Picture {
     pub appearance: Appearance,
+    #[serde(with = "rows")]
     pub walls: [PlayfieldRow; HEIGHT],
     pub objects: [Object; 2],
     pub player_x: u8,
+    #[serde(with = "rows")]
     pub player_visible: [bool; HEIGHT],
     /// Visible prefix of each row; the remainder is blanked black and cannot collide.
+    #[serde(with = "rows")]
     pub visible_widths: [u8; HEIGHT],
 }
 
@@ -311,7 +316,7 @@ impl Picture {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Contacts {
     pub player_walls: bool,
     pub player_barriers: [bool; 2],
@@ -557,3 +562,24 @@ fn wrapped_spans(x: usize, width: usize) -> [Range<usize>; 2] {
 #[cfg(test)]
 #[path = "tests/video.rs"]
 mod tests;
+
+// Encode fixed-height rows as sequences and reject incomplete snapshots.
+pub(crate) mod rows {
+    use super::HEIGHT;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<T: Serialize, S: Serializer>(
+        rows: &[T; HEIGHT],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        rows.as_slice().serialize(serializer)
+    }
+
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<[T; HEIGHT], D::Error> {
+        Vec::deserialize(deserializer)?
+            .try_into()
+            .map_err(|_| serde::de::Error::custom("invalid picture row count"))
+    }
+}
